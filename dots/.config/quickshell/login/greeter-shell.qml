@@ -30,12 +30,19 @@ ShellRoot {
     }
     function scan() {                             // open a session: Howdy goes first in the PAM stack
         if (!howdy || !Greetd.available || !users.length || screen.leaving) return
-        if (pending) Greetd.cancelSession()
-        pending = true; prompt = false
-        face = "scan"; scanStart = Date.now()
+        face = "scan"; scanStart = Date.now(); prompt = false
+        // cancel + create back to back made Quickshell take the cancel's "success" for a login (stuck screen)
+        if (pending) { Greetd.cancelSession(); createTimer.restart(); return }
+        pending = true
         Greetd.createSession(users[screen.userIndex].login)
     }
-    function reset() { Greetd.cancelSession(); pending = false; prompt = false; screen.fail() }
+    // ponytail: fixed wait for greetd's cancel reply (ms at the prompt); Quickshell has no cancel-done signal
+    Timer { id: createTimer; interval: 300; onTriggered: { shell.scanStart = Date.now(); Greetd.createSession(users[screen.userIndex].login) } }
+    function reset() {
+        Greetd.cancelSession(); createTimer.stop(); launchTimer.stop(); pending = false; prompt = false
+        if (screen.leaving) { screen.leaving = false; screen.ui = 1 }   // a failed launch: show the screen again
+        screen.fail()
+    }
     readonly property string dir: Quickshell.shellDir
     property string host: ""
     FileView { path: "/etc/hostname"; onLoaded: shell.host = text().trim() }
@@ -79,7 +86,7 @@ ShellRoot {
     Connections {
         target: Greetd
         function onAuthMessage(message, error, responseRequired, echoResponse) {
-            if (!responseRequired) { Greetd.respond(""); return }   // info messages: acknowledge, show nothing
+            if (!responseRequired) return             // info messages: Quickshell acknowledges them itself
             if (shell.rescan) { shell.rescan = false; shell.scan(); return }
             if (shell.face === "scan") shell.face = Date.now() - shell.scanStart < 800 ? "" : "miss"
             if (shell.password !== "") { Greetd.respond(shell.password); shell.password = "" }
