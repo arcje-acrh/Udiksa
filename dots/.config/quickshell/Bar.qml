@@ -12,9 +12,16 @@ PanelWindow {
     screen: modelData
 
     WlrLayershell.namespace: "shell-bar"   // matched by the layer rule in hypr/conf/rules.lua
-    // above fullscreen windows (browser video, games) while the notch shows something (volume / brightness pop-up,
-    // notification, open panel); resting, it stays on the normal layer so fullscreen apps are not covered
-    WlrLayershell.layer: notch.panel !== "" || notch.loaded !== "" || notch.inlineMode ? WlrLayer.Overlay : WlrLayer.Top
+    // ALWAYS Overlay = above fullscreen windows (browser video, games). Never bind the layer to state: a change rebuilds
+    // / re-commits the surface, and a surface hidden under a fullscreen window is not repainted, so the change was
+    // never applied (no pop-up over Netflix). Instead the RESTING notch hides (and lets clicks through) while this
+    // screen shows a fullscreen window; pop-ups, notifications and open panels still show.
+    WlrLayershell.layer: WlrLayer.Overlay
+    readonly property bool underFullscreen: {
+        const m = Hyprland.monitorFor(win.screen)
+        return !!(m && m.activeWorkspace && m.activeWorkspace.hasFullscreen)
+    }
+    readonly property bool notchHidden: underFullscreen && notch.panel === "" && notch.loaded === "" && !notch.inlineMode
     // keyboard only while a panel is open (Wi-Fi password, Esc to close); never steals it otherwise
     // keyboard while a panel is open; the focus grab below hands it to the notch at once for panels
     // opened by click / key (launcher: type immediately). Exclusive focus conflicted with the grab
@@ -26,7 +33,7 @@ PanelWindow {
     exclusiveZone: Theme.stripHeight
     color: "transparent"
 
-    mask: Region { item: notch }
+    mask: Region { item: win.notchHidden ? null : notch }
 
     // a panel opened by a click / key: clicking anywhere outside the notch closes it
     HyprlandFocusGrab {
@@ -64,5 +71,7 @@ PanelWindow {
         // wider than the screen; panels are capped at the screen too (maxWidth)
         maxWidth: Math.max(200, win.width - 2 * (notch.ear + 8))
         restWidth: Math.min(maxWidth, Math.max(Math.round(win.width * Theme.notchFraction), notch.minRestWidth))
+        opacity: win.notchHidden ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: Theme.notchAnim * 0.5 } }
     }
 }
