@@ -39,7 +39,7 @@ hl.window_rule({
 -- file pickers and save / open / print dialogs: float in the middle
 hl.window_rule({
     name  = "dialogs",
-    min_size = "monitor_w*0.390625 monitor_h*0.4375",  -- GTK/Qt dialogs open small; 800x560 on the 2048x1280 laptop, the same share anywhere
+    size  = "max(monitor_w*0.390625,window_w) max(monitor_h*0.4375,window_h)",  -- opens at least 800x560 on the laptop (no spaces inside max: the size is split on spaces); resize freely afterwards
     match = { title = "^(Open|Open File|Open Files|Open Folder|Save|Save As|Save File|Select a File|Choose Files?|File Upload|Select Folder|Export|Import|Print|Properties|Preferences|Rename)( .*)?$" },
 
     float  = true,  -- float ...
@@ -112,7 +112,7 @@ hl.window_rule({
 
     float    = true,
     center   = true,
-    min_size = "monitor_w*0.439453125 monitor_h*0.5078125",  -- pop-ups (Gmail compose, ...) ask for a tiny CSS-pixel size; never smaller than this (900x650 on the laptop)
+    size     = "max(monitor_w*0.439453125,window_w) max(monitor_h*0.5078125,window_h)",  -- pop-ups open at least 900x650 on the laptop (bigger ones keep their size); no minimum afterwards
 })
 -- browser EXTENSION pop-outs (user 2026-09-26: the Bitwarden unlock window opened tiled). Their title is
 -- "Extension: (<extension name>) - <page> — Zen Browser" (same pattern in Firefox; Chromium: class
@@ -124,7 +124,6 @@ hl.window_rule({
 
     float    = true,
     center   = true,
-    min_size = "1 1",  -- extension pop-outs (Bitwarden) are small by design
 })
 hl.window_rule({
     name  = "chromium-extension-popups",
@@ -137,8 +136,7 @@ hl.window_rule({
 -- pinned (follows you to every workspace), keeps the video shape, does not
 -- steal focus from what you are doing.
 -- This block must stay AFTER "browser-windows-open-floating": the PiP window's class is the browser's, so that
--- rule (centre, min_size) matches it too and, coming later, would win: the window could not be made
--- smaller than that and opened in the middle. min_size here puts that back.
+-- rule (centre) matches it too and, coming later, would win: PiP would open in the middle.
 hl.window_rule({
     name  = "pip",
     match = { title = "^(Picture-in-Picture|Picture in picture)$" },
@@ -146,7 +144,6 @@ hl.window_rule({
     float             = true,
     pin               = true,       -- follow you to every workspace
     size              = "monitor_w*0.234375 monitor_w*0.1318359375",  -- small 16:9 video window (480x270 on the laptop)
-    min_size          = "monitor_w*0.09765625 monitor_w*0.0546875",  -- may be resized small (the browser rule above asks for more)
     move              = "monitor_w-window_w-monitor_w*0.01 monitor_h-window_h-monitor_h*0.0156",  -- bottom-right corner
     keep_aspect_ratio = true,  -- keep the video's shape
     no_initial_focus  = true,  -- do not steal focus
