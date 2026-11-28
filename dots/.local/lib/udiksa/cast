@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+# udiksa cast -- show the screen on a TV over WiFi: Miracast (most smart TVs, dongles) or Chromecast / Google Cast.
+# Engine: gnome-network-displays-daemon (D-Bus org.gnome.NetworkDisplays.Manager); the shell's Cast panel uses this.
+#
+#   udiksa cast                       open the Cast panel in the notch
+#   udiksa cast list                  nearby TVs (JSON: id, name, kind, state)
+#   udiksa cast start <tv> [mode]     connect; <tv> = id or (part of the) name; mode:
+#                                       mirror  the screen you are on, as it is (default)
+#                                       extend  an extra screen right of this one (drag windows onto it)
+#                                       second  the TV only: everything moves there, the laptop screen goes dark
+#   udiksa cast stop                  disconnect, and put every screen back as it was
+#   udiksa cast status                JSON: casting?, tv, mode, since
+#   udiksa cast check                 what this machine can cast with, and what is missing
+#   udiksa cast idle                  stop TV discovery (the daemon) when nothing is casting
+#
+# No picker window: the share picker (_share-picker) gets a one-time note with the screen to send. Extend / second use
+# a virtual screen UDIKSA-CAST that the screen logic ignores (udiksa display, conf/monitors.lua); whatever ends the cast
+# (stop, the TV, an error, the stream dying) puts the screens back and never leaves the laptop screen dark.
+set -u
+rt="${XDG_RUNTIME_DIR:-/tmp}"; state="$rt/udiksa-cast"; pick="$rt/udiksa-cast-pick"
+BUS=org.gnome.NetworkDisplays.Manager; OBJ=/org/gnome/NetworkDisplays/Manager
+VIRT=UDIKSA-CAST
+
+die()  { echo "udiksa cast: $*" >&2; exit 1; }
+tell() { qs ipc call cast changed >/dev/null 2>&1; }                  # the shell re-reads `status` (Cast.qml)
+toast() { qs ipc call osd say "󰄙" "$1" >/dev/null 2>&1 || notify-send -a Cast "$1"; }
+
+p2p()  { nmcli -t -f TYPE device 2>/dev/null | grep -qx wifi-p2p; }
+mdns() { systemctl is-active --quiet avahi-daemon; }
+check() {
+    local ok=0
+    command -v gnome-network-displays-daemon >/dev/null || { echo "missing: gnome-network-displays (AUR; ./install.sh apps)"; ok=1; }
+    if p2p; then echo "Miracast:   ready (WiFi Direct)"
+    else echo "Miracast:   not available (needs NetworkManager + wpa_supplicant and a WiFi card with WiFi Direct)"; fi
+    if mdns; then echo "Chromecast: ready (avahi-daemon running)"
+    else echo "Chromecast: off (sudo systemctl enable --now avahi-daemon)"; fi
+    p2p || mdns || ok=1
+    return $ok
+}
+
+# ---------- the daemon (TV discovery + streaming) ----------
+up() { busctl --user status $BUS >/dev/null 2>&1; }
+daemon() {
+    up && return 0
+    setsid -f gnome-network-displays-daemon >/dev/null 2>&1
+    for _ in $(seq 50); do up && return 0; sleep 0.1; done
+    die "the casting daemon did not start (gnome-network-displays-daemon)"
+}
+# quit the daemon: its TV search never pauses (it restarts every 20 s), and WiFi Direct cannot connect while it
+# searches (wpa_supplicant: "Reject scan trigger since one is already pending"; the TV waits forever). The app's own
+# window turns the search off when you pick a TV (app/nd-window.c); the daemon does not, so a cast stops the daemon.
+# A running stream is its own unit and keeps going.
+quit_daemon() {
+    gdbus call --session --dest org.gnome.NetworkDisplays.Daemon --object-path /org/gnome/NetworkDisplays/Daemon \
+        --method org.gtk.Actions.Activate terminate '[]' '{}' >/dev/null 2>&1
+}
+# every TV: id, name, kind, state (the daemon's numbers made readable); while casting only the TV in use (asking the
+# daemon would start the search again)
+tvs() {
+    [ -f "$state" ] && { jq -c '[{id, name: .tv, kind, state: "casting"}]' "$state"; return; }
+    busctl --user get-property $BUS $OBJ $BUS Displays --json=short 2>/dev/null | jq -c '[.data[] | {
+        id: .uuid.data, name: ."display-name".data,
+        kind: (if .protocol.data == 2 or .protocol.data == 5 then "Chromecast" else "Miracast" end),   # nd-sink.h: 1,3,4 WFD; 2,5 Cast
+        state: (.state.data as $s | if $s == 0 then "idle" elif $s == 4096 then "casting"
+                elif $s >= 65536 then "error" else "connecting" end)}]'
+}
+
+# ---------- screens ----------
+mons()  { hyprctl monitors all -j; }
+here()  { mons | jq -r --arg v $VIRT '[.[] | select(.name != $v and (.disabled | not))] | (map(select(.focused)) + .)[0].name // empty'; }
+ev()    { hyprctl eval "$1" >/dev/null; }
+virt_up() {
+    mons | jq -e --arg v $VIRT '.[] | select(.name == $v)' >/dev/null && return
+    hyprctl output create headless $VIRT >/dev/null
+    for _ in $(seq 30); do mons | jq -e --arg v $VIRT '.[] | select(.name == $v)' >/dev/null && break; sleep 0.1; done
+    ev "hl.monitor({ output = \"$VIRT\", mode = \"1920x1080@30\", position = \"auto-right\", scale = 1 })"
+    wp=$(jq -r '.wallpaper // empty' ~/.local/state/rice/theme.json 2>/dev/null)
+    [ -f "$wp" ] && (sleep 1; awww img -o $VIRT "$wp" --resize crop --transition-type none >/dev/null 2>&1) &
+}
+# put everything back: a switched-off laptop screen on again, workspaces home, the cast screen gone; safe to run any
+# number of times. Run only once the cast state is gone (udiksa display keeps the screen dark while "second" runs).
+restore() {
+    local home=${1:-} ws disp; disp="$(dirname "$0")/display"
+    exec 9>"$rt/udiksa-cast.lock"; flock -w 20 9   # one restore at a time (a stop while the watcher is restoring)
+    "$disp" removed                                # no real screen lit (TV only): wake one, while the cast screen draws
+    mons | jq -e --arg h "$home" '.[] | select(.name == $h and (.disabled | not))' >/dev/null 2>&1 || home=$(here)
+    if mons | jq -e --arg v $VIRT '.[] | select(.name == $v)' >/dev/null; then
+        for ws in $(hyprctl workspaces -j | jq -r --arg v $VIRT '.[] | select(.monitor == $v and .id > 0) | .id'); do
+            [ -n "$home" ] && hyprctl dispatch "hl.dsp.workspace.move({ workspace = \"$ws\", monitor = \"$home\" })" >/dev/null
+        done
+        hyprctl output remove $VIRT >/dev/null
+    fi
+    sleep 0.3; "$disp" removed                     # never leave every screen dark
+    exec 9>&-
+}
+
+# ---------- casting ----------
+status() {
+    if [ -f "$state" ]; then jq -c '. + {casting: true}' "$state"; else echo '{"casting":false}'; fi
+}
+clear_units() { systemctl --user reset-failed 'gnome-network-displays-stream-*' >/dev/null 2>&1; }
+end() {                                    # end <message>: forget the cast, stop the stream (if any), restore
+    local unit home; unit=$(jq -r '.unit // empty' "$state" 2>/dev/null); home=$(jq -r '.home // empty' "$state" 2>/dev/null)
+    rm -f "$state" "$pick"
+    [ -n "$unit" ] && busctl --user call $BUS $OBJ $BUS StopStream s "$unit" >/dev/null 2>&1
+    [ -n "$unit" ] && systemctl --user stop "$unit" >/dev/null 2>&1
+    clear_units; restore "$home"; tell
+    [ -n "${1:-}" ] && toast "$1"
+    return 0
+}
+start() {
+    local q=${1:-} mode=${2:-mirror} tv id name out home unit d
+    [ -n "$q" ] || die "usage: udiksa cast start <tv> [mirror|extend|second]"
+    case $mode in mirror|extend|second) ;; *) die "mode: mirror, extend or second" ;; esac
+    # switching (another mode or TV): end the running cast first -- a connected TV is not found by the search, and a
+    # relaunched daemon gives it a new id, so the TV is looked up again by name
+    if [ -f "$state" ]; then
+        [ "$q" = "$(jq -r .id "$state")" ] && q=$(jq -r .tv "$state")
+        end; sleep 2
+    fi
+    daemon
+    for _ in $(seq 40); do                                       # the daemon / a TV just let go need a few seconds
+        tv=$(tvs | jq -c --arg q "$q" 'map(select(.id == $q or (.name | ascii_downcase | contains($q | ascii_downcase))))[0] // empty')
+        [ -n "$tv" ] && break; sleep 0.5
+    done
+    [ -n "$tv" ] || { toast "Can't find $q -- open screen mirroring on the TV"; die "no TV called '$q' nearby (udiksa cast list)"; }
+    id=$(jq -r .id <<<"$tv"); name=$(jq -r .name <<<"$tv")
+    home=$(here)
+    case $mode in
+        mirror) out=$home ;;
+        extend) virt_up; out=$VIRT ;;
+        second) virt_up; out=$VIRT ;;
+    esac
+    jq -n --arg id "$id" --arg tv "$name" --arg kind "$(jq -r .kind <<<"$tv")" --arg mode "$mode" --arg out "$out" --arg home "$home" \
+        '{id: $id, tv: $tv, kind: $kind, mode: $mode, output: $out, home: $home, since: now | floor, unit: ""}' > "$state"
+    # TV only: this screen off (its windows move to the cast screen); the state above tells udiksa display to allow it
+    # (by description like udiksa display's wake, so its "on" replaces this rule)
+    if [ "$mode" = second ]; then
+        d=$(mons | jq -r --arg h "$home" '.[] | select(.name == $h) | .description // empty')
+        [ -n "$d" ] && d="desc:$d" || d=$home
+        ev "hl.monitor({ output = \"$d\", disabled = true })"
+    fi
+    echo "$out" > "$pick"                                         # the share picker answers itself (_share-picker)
+    clear_units                                    # a crashed earlier stream blocks a new one with the same name
+    unit=$(busctl --user call $BUS $OBJ $BUS StartStream s "$id" 2>&1) || { end "Could not reach $name"; die "$unit"; }
+    unit=$(sed -E 's/^s "(.*)"$/\1/' <<<"$unit")
+    jq --arg u "$unit" '.unit = $u' "$state" > "$state.tmp" && mv "$state.tmp" "$state"
+    quit_daemon
+    tell
+    setsid -f "$0" _watch >/dev/null 2>&1
+    echo "casting to $name ($mode)"
+}
+# runs beside a cast: ends it cleanly when the stream stops (it exits by itself when the TV cannot be reached or
+# drops the connection: "NdStream: Sink error")
+watch() {
+    local unit since; since=$(jq -r .since "$state" 2>/dev/null)
+    while [ -f "$state" ] && [ "$(jq -r .since "$state" 2>/dev/null)" = "$since" ]; do   # only the cast it was started for
+        sleep 2
+        unit=$(jq -r '.unit // empty' "$state" 2>/dev/null)
+        if [ -n "$unit" ] && ! systemctl --user is-active --quiet "$unit"; then end "Casting stopped"; return; fi
+    done
+}
+
+case ${1:-} in
+    "")      qs ipc call notch toggle cast >/dev/null 2>&1 || setsid -f gnome-network-displays >/dev/null 2>&1 ;;
+    check)   check ;;
+    list)    daemon; tvs ;;
+    start)   shift; start "$@" ;;
+    stop)    if [ -f "$state" ]; then end "Casting stopped"; else restore; fi ;;
+    status)  status ;;
+    idle)    [ -f "$state" ] || quit_daemon; true ;;
+    _watch)  watch ;;
+    *)       die "usage: udiksa cast [list | start <tv> [mirror|extend|second] | stop | status | check | idle]" ;;
+esac

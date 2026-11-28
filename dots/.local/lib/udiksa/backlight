@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# udiksa backlight [brightnessctl args] -- the laptop panel's backlight: the one on the GPU that drives the lit built-in
+# panel (eDP / LVDS / DSI), so it follows the GPU mode (Hybrid: intel_backlight; MUX on the dGPU: nvidia_0).
+# `brightnessctl -c backlight` just took the first one, and nvidia_0 (there whenever the dGPU is on) does not drive
+# the panel in Hybrid: the keys stopped working (2026-11-23). No arguments: prints the name. With arguments: runs
+# `brightnessctl -d <name> <args>`. No backlight (a desktop): prints nothing / does nothing.
+pick() {
+    local c gpu b
+    for c in /sys/class/drm/card*-{eDP,LVDS,DSI}-*; do
+        [[ -e $c/enabled && $(<"$c/enabled") == enabled ]] || continue
+        gpu=$(readlink -f "$c/device")                     # .../0000:00:02.0/drm/card1
+        gpu=${gpu%/drm/*}                                  # .../0000:00:02.0
+        for b in /sys/class/backlight/*; do
+            [[ $(readlink -f "$b/device") == "$gpu"* ]] && { basename "$b"; return; }
+        done
+    done
+    for b in /sys/class/backlight/*; do [[ -e $b ]] && { basename "$b"; return; }; done   # panel off / unknown: the first
+}
+name=$(pick)
+[[ -n $name ]] || exit 0
+(( $# )) || { echo "$name"; exit 0; }
+exec brightnessctl -d "$name" "$@"

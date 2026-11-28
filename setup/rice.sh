@@ -158,7 +158,7 @@ stage_system() {
     else note "skip (greetd or gnome-keyring not installed)"; fi
 
     say "Services"
-    local svc=(NetworkManager bluetooth greetd systemd-timesyncd power-profiles-daemon)
+    local svc=(NetworkManager bluetooth greetd systemd-timesyncd power-profiles-daemon avahi-daemon)   # avahi: Chromecast discovery (udiksa cast)
     pacman -Qq tailscale &>/dev/null && svc+=(tailscaled)             # optional app
     for s in "${svc[@]}"; do
         systemctl list-unit-files "$s.service" >/dev/null 2>&1 && S systemctl enable "$s" 2>/dev/null || note "skip $s (not installed)"

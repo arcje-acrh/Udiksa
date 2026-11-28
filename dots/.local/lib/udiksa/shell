@@ -14,7 +14,7 @@
 mode=${1:-}; [[ $mode == --restart || $mode == --ensure ]] && shift || mode=""
 factors() {
     hyprctl monitors -j 2>/dev/null | jq -r '
-        [.[] | select(.width > 0 and (.name | test("^(FALLBACK|UDIKSA-WAKE)$") | not))
+        [.[] | select(.width > 0 and (.name | test("^(FALLBACK|UDIKSA-WAKE|UDIKSA-CAST)$") | not))
          | {name, int: (.name | test("^(eDP|LVDS|DSI)")),
             f: ((if (.physicalWidth // 0) > 0 then (.width / (.physicalWidth / 25.4)) else 191.25 end) as $ppi
                 | (1.25 / .scale * $ppi / 191.25) | if . < 0.7 then 0.7 elif . > 1.8 then 1.8 else . end)}] as $s

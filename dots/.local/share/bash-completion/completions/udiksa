@@ -16,6 +16,7 @@ _udiksa() {
             scratch)    w="sysmon music chat" ;;
             toggle|open) w="$panels themes settings" ;;
             display)    w="extend mirror external laptop" ;;
+            cast)       w="list start stop status check" ;;
             gpu)        w="mode display dgpu all" ;;
             idle)       w="off sleep" ;;
             update)     w="system dots" ;;

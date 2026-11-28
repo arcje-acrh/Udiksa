@@ -121,10 +121,10 @@ while True:
 
     // ---------- screen brightness (asked for by the key binds) ----------
     // brightnessctl -m: "device,class,raw,percent,max". -e2 = the same curve the keys use,
-    // so 5% steps look even. `-c backlight` = whatever the panel's backlight is called on this machine.
+    // so 5% steps look even. udiksa backlight = the panel's own backlight in any GPU mode.
     Process {
         id: brightProc
-        command: ["brightnessctl", "-m", "-e2", "-c", "backlight"]
+        command: [Quickshell.env("HOME") + "/.local/bin/udiksa", "backlight", "-m", "-e2"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const pct = parseInt(text.trim().split(",")[3])

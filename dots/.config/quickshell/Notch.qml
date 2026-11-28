@@ -46,7 +46,7 @@ Item {
         const part = id.split(":"); id = part[0]; startView = part.length > 1 ? part[1] : ""
         clickOpened = true
         if (Theme.panelHeight[id] === undefined) return
-        openTimer.stop(); unloadTimer.stop(); pinned = false; loaded = id; panel = id
+        openTimer.stop(); unloadTimer.stop(); pinned = false; openRest = restWidth; loaded = id; panel = id
     }
     function close() { panel = ""; pinned = false; unloadTimer.restart() }
 
@@ -78,7 +78,10 @@ Item {
     // grow only: a wide panel (e.g. System) asks for more width with `wantWidth`; a new notification
     // makes the notch "breathe" a little wider while it shows
     // ... but never wider than the screen (a rotated / small screen): the panel's own layout shrinks with it
-    readonly property int panelW: loaded === "" || !panelItem || !(panelItem.wantWidth > 0) ? restWidth : Math.min(maxWidth, Math.max(restWidth, panelItem.wantWidth))
+    // An open panel keeps the resting width it opened with (openRest): the resting row changes width with the live
+    // indicators (recording / cast next to the clock), and Stop casting made the open Cast panel jump narrower
+    property int openRest: restWidth
+    readonly property int panelW: loaded === "" || !panelItem || !(panelItem.wantWidth > 0) ? Math.min(maxWidth, openRest) : Math.min(maxWidth, Math.max(openRest, panelItem.wantWidth))
     // inline notification: one line (line breaks -> " · "); the notch grows to fit it, 80..560 px extra
     readonly property string notifText: Notifs.current
         ? ((Notifs.current.summary || "") + (Notifs.current.body ? "  " + Notifs.current.body : "")).replace(/<[^>]*>/g, "").replace(/\s*\n+\s*/g, "  ·  ")
@@ -228,6 +231,53 @@ Item {
                 color: Theme.muted
                 font.family: Theme.font; font.pixelSize: 12
             }
+            // live indicators next to the date: screen recording (blinking LED + time, Recorder.qml) and casting to a
+            // TV (cast icon) or an app sharing the screen (share icon, Cast.qml). Hover = their own panel, not the date's
+            Item {   // recording
+                visible: Recorder.on
+                anchors.verticalCenter: parent.verticalCenter
+                width: recRow.width; height: 18
+                property real tick: Date.now()
+                Timer { interval: 1000; repeat: true; running: Recorder.on; triggeredOnStart: true; onTriggered: parent.tick = Date.now() }
+                Row {
+                    id: recRow
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 6
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 8; height: 8; radius: 1
+                        color: Theme.coral
+                        SequentialAnimation on opacity {
+                            running: Recorder.on; loops: Animation.Infinite
+                            NumberAnimation { to: 0.25; duration: 600 }
+                            NumberAnimation { to: 1; duration: 600 }
+                        }
+                        Rectangle { anchors.fill: parent; anchors.margins: -2; radius: 2; z: -1; color: Qt.alpha(Theme.coral, 0.25) }
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        readonly property int s: Math.max(0, Math.floor((recRow.parent.tick - Recorder.since) / 1000))
+                        text: Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0")
+                        color: Theme.coral; font.family: Theme.font; font.pixelSize: 12; font.bold: true
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent; anchors.margins: -6
+                    hoverEnabled: true; cursorShape: Qt.PointingHandCursor; enabled: !root.inlineMode
+                    onEntered: root.hoverIn("record"); onExited: root.hoverOut("record"); onClicked: root.open("record")
+                }
+            }
+            Text {   // casting / sharing
+                visible: Cast.on || Cast.sharing
+                anchors.verticalCenter: parent.verticalCenter
+                text: Cast.on ? "\u{f0119}" : "\u{f1483}"
+                color: Theme.coral; font.family: Theme.font; font.pixelSize: 14
+                MouseArea {
+                    anchors.fill: parent; anchors.margins: -6
+                    hoverEnabled: true; cursorShape: Qt.PointingHandCursor; enabled: !root.inlineMode
+                    onEntered: root.hoverIn("cast"); onExited: root.hoverOut("cast"); onClicked: root.open("cast")
+                }
+            }
             Text {   // running countdown timer (Agenda.qml): time left, amber while paused
                 visible: Agenda.timerOn
                 anchors.verticalCenter: parent.verticalCenter
@@ -238,7 +288,8 @@ Item {
                 font.family: Theme.font; font.pixelSize: 12; font.bold: true
             }
         }
-        MouseArea {
+        MouseArea {   // under clockRow (z): the recording / cast indicators in it take their own hover
+            z: -1
             anchors.fill: clockRow; anchors.margins: -6
             hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             enabled: !root.inlineMode
@@ -406,7 +457,7 @@ Item {
             active: root.loaded !== ""
             sourceComponent: ({
                 battery: batteryPanel, power: powerPanel, volume: volumePanel, wifi: wifiPanel,
-                bluetooth: bluetoothPanel, clock: clockPanel, clockTimer: clockTimer, clockAlarm: clockAlarm, clockReminder: clockReminder, clockEvent: clockEvent, media: mediaPanel, notifications: notificationsPanel, system: systemPanel, tailscale: tailscalePanel, launcher: launcherPanel, usage: usagePanel
+                bluetooth: bluetoothPanel, clock: clockPanel, clockTimer: clockTimer, clockAlarm: clockAlarm, clockReminder: clockReminder, clockEvent: clockEvent, media: mediaPanel, notifications: notificationsPanel, system: systemPanel, tailscale: tailscalePanel, launcher: launcherPanel, usage: usagePanel, cast: castPanel, record: recordPanel
             })[root.loaded] ?? null
         }
     }
@@ -415,6 +466,8 @@ Item {
     Component { id: volumePanel;    VolumePanel {} }
     Component { id: wifiPanel;      WifiPanel {} }
     Component { id: bluetoothPanel; BluetoothPanel {} }
+    Component { id: castPanel;      CastPanel {} }
+    Component { id: recordPanel;    RecordPanel {} }
     Component { id: clockPanel;     ClockPanel { onDone: root.close(); onPage: (id) => root.open(id) } }
     Component { id: clockTimer;     ClockPage { kind: "timer";    onBack: root.open("clock") } }
     Component { id: clockAlarm;     ClockPage { kind: "alarm";    onBack: root.open("clock") } }

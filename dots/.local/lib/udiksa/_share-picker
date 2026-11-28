@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# _share-picker -- the screen-share picker of xdg-desktop-portal-hyprland (~/.config/hypr/xdph.conf runs it as
+# ~/.local/bin/udiksa-share-picker). While `udiksa cast start` is connecting a TV it has left a one-time note naming the
+# screen to send ($XDG_RUNTIME_DIR/udiksa-cast-pick); that note is used once, only if it is under 15 s old, so casting
+# never shows a picker. Every other share (Discord, Meet, OBS...) gets Hyprland's normal picker.
+# Answer format (xdph): "[SELECTION]<flags>/screen:<output>"; no answer = cancelled.
+note="${XDG_RUNTIME_DIR:-/tmp}/udiksa-cast-pick"
+if [ -f "$note" ] && (( $(date +%s) - $(stat -c %Y "$note") < 15 )); then
+    read -r out < "$note"; rm -f "$note"
+    [ -n "$out" ] && { echo "[SELECTION]/screen:$out"; exit 0; }
+fi
+rm -f "$note"
+exec hyprland-share-picker "$@"

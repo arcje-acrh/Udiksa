@@ -1,9 +1,10 @@
 // ClockPanel.qml -- the date panel of the grown notch (hover the clock):
-//   left, a rail of four tiles the full height: keep awake, game mode, record, screenshot (hover Record / Screenshot
-//   for their modes; a click does the usual one: record the screen / pick an area);
+//   left, a rail of four tiles the full height: timer, alarm, reminder, event. Each opens its own notch panel with the
+//   options (ClockPage.qml);
 //   then the calendar (click a day, scroll or the arrows for the month);
 //   then a column in two parts: on top the date card (that day's events, else what comes next) and the weather card,
-//   below four tiles: timer, alarm, reminder, event. Each opens its own notch panel with the options (ClockPage.qml).
+//   below five tiles: keep awake, game mode, record, screenshot (hover Record / Screenshot for their modes; a click
+//   does the usual one: record the screen / pick an area), cast (the Cast panel).
 //   While an alarm or timer rings, a card over the panel shows it with Snooze and Stop.
 // Data + firing: Agenda.qml (holidays = India, Google's public calendar; items in agenda.json).
 import QtQuick
@@ -14,7 +15,7 @@ Item {
     readonly property int wantWidth: 980
     readonly property int wantHeight: 232
     signal done()
-    signal page(string id)               // open the notch panel of one date option: clockTimer | clockAlarm | clockReminder | clockEvent
+    signal page(string id)               // open another notch panel: clockTimer | clockAlarm | clockReminder | clockEvent | cast
 
     SystemClock { id: clock; precision: SystemClock.Seconds }
     readonly property date now: clock.date
@@ -84,13 +85,15 @@ Item {
         property bool hot: false
         signal clicked()
         signal hovered(bool over)
+        readonly property bool stack: width < 80       // a narrow rail tile: the value goes under the glyph
         radius: 10
         color: (on || hot) ? Qt.alpha(Theme.coral, 0.22) : (ma.containsMouse ? Theme.raised : Theme.surface)
-        Row {
-            anchors.centerIn: parent; spacing: 7
-            Text { anchors.verticalCenter: parent.verticalCenter; text: ce.glyph; color: (ce.on || ce.hot) ? Theme.coral : (ma.containsMouse ? Theme.text : Theme.muted); font.family: Theme.font; font.pixelSize: 17 }
-            Text { visible: ce.value !== ""; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, ce.width - 52); elide: Text.ElideRight
-                   text: ce.value; color: Theme.coral; font.family: Theme.font; font.pixelSize: 12; font.bold: true }
+        Grid {
+            anchors.centerIn: parent; columns: ce.stack ? 1 : 2; columnSpacing: 7; rowSpacing: 2
+            horizontalItemAlignment: Grid.AlignHCenter; verticalItemAlignment: Grid.AlignVCenter
+            Text { text: ce.glyph; color: (ce.on || ce.hot) ? Theme.coral : (ma.containsMouse ? Theme.text : Theme.muted); font.family: Theme.font; font.pixelSize: 17 }
+            Text { visible: ce.value !== ""; width: Math.min(implicitWidth, ce.width - (ce.stack ? 6 : 52)); elide: Text.ElideRight
+                   text: ce.value; color: (ce.on || ce.hot) ? Theme.coral : (ma.containsMouse ? Theme.text : Theme.muted); font.family: Theme.font; font.pixelSize: ce.stack ? 10 : 12; font.bold: true }
         }
         MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ce.clicked(); onContainsMouseChanged: ce.hovered(containsMouse) }
     }
@@ -102,29 +105,21 @@ Item {
         id: area
         x: 22; y: 14; width: parent.width - 44; height: parent.height - 28
         readonly property int g: 10
-        readonly property int railW: 38
+        readonly property int railW: 46
         readonly property int calW: 296
         readonly property int rx: railW + g + calW + g
         readonly property int barH: 40
         readonly property int topH: height - barH - g
 
-        // ---------------- rail: four tiles, the full height ----------------
+        // ---------------- rail: four date options, the full height; each opens its own panel ----------------
         Column {
             id: rail
-            x: 0; y: 0; width: area.railW; spacing: 6
+            x: 0; y: 0; width: area.railW; spacing: area.g   // one gap everywhere: tiles and cards
             readonly property real th: (area.height - 3 * spacing) / 4
-            Cell { width: parent.width; height: rail.th; glyph: "󰅶"; on: Modes.awake
-                   onHovered: (o) => { if (o) root.menuHover("", true) }
-                   onClicked: Modes.setAwake(!Modes.awake) }
-            Cell { width: parent.width; height: rail.th; glyph: "󰊴"; on: Modes.game
-                   onHovered: (o) => { if (o) root.menuHover("", true) }
-                   onClicked: Modes.setGame(!Modes.game) }
-            Cell { id: recKey; width: parent.width; height: rail.th; glyph: Recorder.on ? "󰓛" : "󰑋"; hot: Recorder.on
-                   onHovered: (o) => { if (!Recorder.on) root.menuHover("rec", o) }
-                   onClicked: Recorder.on ? Recorder.stop() : root.capture("rec", "screen") }
-            Cell { id: shotKey; width: parent.width; height: rail.th; glyph: "󰹑"
-                   onHovered: (o) => root.menuHover("shot", o)
-                   onClicked: root.capture("shot", "area") }
+            Cell { width: parent.width; height: rail.th; glyph: "󱎫"; on: Agenda.timerOn; value: Agenda.timerOn ? Agenda.fmt(root.timerLeft) : ""; onClicked: root.page("clockTimer") }
+            Cell { width: parent.width; height: rail.th; glyph: "󰀠"; on: root.nextAlarm !== null; value: root.nextAlarm ? root.nextAlarm.time : ""; onClicked: root.page("clockAlarm") }
+            Cell { width: parent.width; height: rail.th; glyph: "󰃀"; on: root.nextReminder !== null; onClicked: root.page("clockReminder") }
+            Cell { width: parent.width; height: rail.th; glyph: "󰃶"; on: root.eventsToday > 0; value: root.eventsToday > 0 ? "" + root.eventsToday : ""; onClicked: root.page("clockEvent") }
         }
 
         // ---------------- calendar ----------------
@@ -278,17 +273,30 @@ Item {
             }
         }
 
-        // ---------------- below: four date options, each opens its own panel ----------------
+        // ---------------- below: keep awake, game mode, record, screenshot, cast ----------------
+        // four compact keys, then Cast takes the rest of the row (room for the TV's name); the same gap as the cards
         Row {
-            x: area.rx; y: area.height - area.barH; spacing: 6
-            readonly property real cw: (area.width - area.rx - 3 * spacing) / 4
-            Cell { width: parent.cw; height: area.barH; glyph: "󱎫"; on: Agenda.timerOn; value: Agenda.timerOn ? Agenda.fmt(root.timerLeft) : ""; onClicked: root.page("clockTimer") }
-            Cell { width: parent.cw; height: area.barH; glyph: "󰀠"; on: root.nextAlarm !== null; value: root.nextAlarm ? root.nextAlarm.time : ""; onClicked: root.page("clockAlarm") }
-            Cell { width: parent.cw; height: area.barH; glyph: "󰃀"; on: root.nextReminder !== null; value: root.nextReminder ? root.nextReminder.text : ""; onClicked: root.page("clockReminder") }
-            Cell { width: parent.cw; height: area.barH; glyph: "󰃶"; on: root.eventsToday > 0; value: root.eventsToday > 0 ? "" + root.eventsToday : ""; onClicked: root.page("clockEvent") }
+            x: area.rx; y: area.height - area.barH; spacing: area.g
+            readonly property real cw: 72
+            Cell { width: parent.cw; height: area.barH; glyph: "󰅶"; on: Modes.awake
+                   onHovered: (o) => { if (o) root.menuHover("", true) }
+                   onClicked: Modes.setAwake(!Modes.awake) }
+            Cell { width: parent.cw; height: area.barH; glyph: "󰊴"; on: Modes.game
+                   onHovered: (o) => { if (o) root.menuHover("", true) }
+                   onClicked: Modes.setGame(!Modes.game) }
+            Cell { id: recKey; width: parent.cw; height: area.barH; glyph: Recorder.on ? "󰓛" : "󰑋"; hot: Recorder.on
+                   onHovered: (o) => { if (!Recorder.on) root.menuHover("rec", o) }
+                   onClicked: Recorder.on ? Recorder.stop() : root.capture("rec", "screen") }
+            Cell { id: shotKey; width: parent.cw; height: area.barH; glyph: "󰹑"
+                   onHovered: (o) => root.menuHover("shot", o)
+                   onClicked: root.capture("shot", "area") }
+            Cell { width: area.width - area.rx - 4 * (parent.cw + parent.spacing); height: area.barH; glyph: Cast.on ? "󰄙" : "󰄘"; on: Cast.on
+                   value: Cast.on ? Cast.tv : "Cast"
+                   onHovered: (o) => { if (o) root.menuHover("", true) }
+                   onClicked: root.page("cast") }
         }
 
-        // ---------------- record / screenshot: a small list next to the rail ----------------
+        // ---------------- record / screenshot: a small list above its tile ----------------
         Rectangle {
             id: sub
             visible: root.menu !== ""
@@ -298,8 +306,8 @@ Item {
                 : [["󰩭", "Area", "area"], ["󰖲", "Window", "window"], ["󰍹", "Screen", "screen"], ["󰏫", "Draw on it", "edit"]]
             readonly property Item key: root.menu === "rec" ? recKey : shotKey
             readonly property point at: key.mapToItem(area, 0, 0)
-            x: area.railW + 6
-            y: Math.max(0, Math.min(at.y, area.height - height))
+            x: Math.max(0, Math.min(at.x, area.width - width))
+            y: at.y - height - 6
             width: 150; height: col.implicitHeight + 8; radius: 8
             color: Theme.surface; border.width: 1; border.color: Theme.hover
             HoverHandler { id: subHover; onHoveredChanged: if (hovered) closeT.stop(); else closeT.restart() }

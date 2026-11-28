@@ -6,6 +6,7 @@ singleton Tailscale Tailscale.qml
 singleton Bt Bt.qml
 singleton Route Route.qml
 singleton NotchCtl NotchCtl.qml
+singleton Cast Cast.qml
 Bar Bar.qml
 SideArt SideArt.qml
 Notch Notch.qml
@@ -29,6 +30,8 @@ BatteryPanel BatteryPanel.qml
 VolumePanel VolumePanel.qml
 WifiPanel WifiPanel.qml
 BluetoothPanel BluetoothPanel.qml
+CastPanel CastPanel.qml
+RecordPanel RecordPanel.qml
 ClockPanel ClockPanel.qml
 MediaPanel MediaPanel.qml
 SystemPanel SystemPanel.qml

@@ -1,5 +1,5 @@
 // NotchCtl.qml -- singleton: open/close notch panels from outside (keybinds, scripts):
-//   qs ipc call notch open <battery|power|volume|wifi|bluetooth|clock|media>
+//   qs ipc call notch open <battery|power|volume|wifi|bluetooth|cast|clock|media>
 //   qs ipc call notch toggle <id>      qs ipc call notch close
 // A panel opened this way stays open ("pinned") until the mouse has been in the notch and left, or Esc.
 pragma Singleton

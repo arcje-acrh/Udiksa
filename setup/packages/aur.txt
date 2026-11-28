@@ -20,3 +20,5 @@ ttf-league-spartan
 ttf-fraunces
 otf-commit-mono
 otf-departure-mono
+# screen casting to TVs: Miracast + Chromecast (udiksa cast) -- 2026-11-29
+gnome-network-displays

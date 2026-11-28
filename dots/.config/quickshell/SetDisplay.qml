@@ -10,9 +10,9 @@ SetPage {
     id: page
 
     // ---- brightness: the sysfs files, re-read every second ----
-    // the first backlight of this machine (intel_backlight, amdgpu_bl0, nvidia_0, ...); none on a desktop
+    // the panel's backlight (udiksa backlight: follows the GPU mode); none on a desktop
     property string bl: ""
-    Process { running: true; command: ["sh", "-c", "ls -d /sys/class/backlight/*/ 2>/dev/null | head -1"]; stdout: StdioCollector { onStreamFinished: page.bl = text.trim() } }
+    Process { running: true; command: ["sh", "-c", "b=$(~/.local/bin/udiksa backlight) && [ -n \"$b\" ] && echo /sys/class/backlight/$b/"]; stdout: StdioCollector { onStreamFinished: page.bl = text.trim() } }
     property real bCur: 0
     property real bTop: 1
     FileView { id: bNow; path: page.bl ? page.bl + "actual_brightness" : ""; onLoaded: page.bCur = Number(text().trim()) || 0 }
@@ -31,7 +31,7 @@ SetPage {
         stdout: StdioCollector {
             onStreamFinished: {
                 const p = text.split("@@")
-                try { page.mons = JSON.parse(p[0]).filter(m => !/^(FALLBACK|UDIKSA-WAKE)$/.test(m.name)) } catch (e) {}
+                try { page.mons = JSON.parse(p[0]).filter(m => !/^(FALLBACK|UDIKSA-WAKE|UDIKSA-CAST)$/.test(m.name)) } catch (e) {}
                 page.dmode = (p[1] || "").trim()
                 try { page.opt = JSON.parse(p[2]) } catch (e) {}
             }
@@ -100,7 +100,7 @@ SetPage {
         visible: Power.panel && page.bl !== ""
         title: "Brightness"
         desc: "Same scale as the brightness keys and the notch."
-        SetNum { value: page.bright; from: 1; to: 100; unit: " %"; onChanged: (x) => Quickshell.execDetached(["brightnessctl", "-c", "backlight", "-e2", "-n2", "-q", "set", x + "%"]) }
+        SetNum { value: page.bright; from: 1; to: 100; unit: " %"; onChanged: (x) => Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/udiksa", "backlight", "-e2", "-n2", "-q", "set", x + "%"]) }
     }
     SetRow {
         // any laptop panel with more than one rate: 60 Hz / its top rate / Auto (Auto needs a battery)

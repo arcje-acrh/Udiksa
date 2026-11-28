@@ -216,6 +216,19 @@ usage: [layout]
   external               External screen only
   laptop                 Laptop screen only
 note: Cycle order: extend, mirror, external only, laptop only. Without an external screen it just says so. The state is forgotten after a reboot (back to normal).
+[cast]
+Show this screen on a TV over WiFi: Miracast (most smart TVs) or Chromecast / Google Cast. Super+Alt+K.
+usage: [list | start <tv> [mirror|extend|second] | stop | status | check]
+# COMMANDS
+  (none)                 Open the Cast panel in the notch: TVs nearby, Mirror / Extend / TV only, Stop
+  list                   TVs nearby (JSON)
+  start <tv> [mode]      Cast to a TV (its name or part of it). mirror = this screen (default); extend = an extra screen right of this one; second = TV only, this screen dark
+  stop                   Stop casting and put every screen back
+  status                 Is something casting (JSON)
+  check                  What this machine can cast with, and what is missing
+note: On the TV, open its screen-mirroring / Miracast app first (Chromecast TVs need nothing). No share picker appears while casting. The notch shows the TV while casting, and "screen shared" while any app shares the screen. Miracast needs NetworkManager with wpa_supplicant and a WiFi card with WiFi Direct; Chromecast needs avahi-daemon. Apple TV (AirPlay only) can't be cast to from Linux.
+example: udiksa cast start living extend  extend onto the TV whose name has "living"
+example: udiksa cast check  why a TV doesn't show up
 [touchpad]
 Switch the laptop touchpad off or on (F10) and show the state in the notch.
 usage: (no arguments)
@@ -227,6 +240,14 @@ usage: <hz>
   <hz>                   A rate the panel offers, e.g. 60 or 240
 note: Does nothing without a built-in panel, or when the panel has no such rate. Used by the notch: a low rate on battery, a high one on the charger.
 example: udiksa panel-hz 60  save power on battery
+[backlight]
+The laptop panel's backlight: the one on the GPU that drives the built-in screen, in any GPU mode.
+usage: [brightnessctl arguments]
+# ARGUMENTS
+  (none)                 Print its name, e.g. intel_backlight
+  <arguments>            Run brightnessctl -d <that backlight> <arguments>
+note: Used by the brightness keys, the notch pop-up and Settings > Display. No backlight (a desktop): does nothing.
+example: udiksa backlight -e2 -n2 set 5%+  one step brighter
 [gpu]
 One-line GPU facts (never wakes the dGPU).
 usage: <what>

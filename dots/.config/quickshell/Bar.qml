@@ -19,7 +19,18 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     readonly property bool underFullscreen: {
         const m = Hyprland.monitorFor(win.screen)
-        return !!(m && m.activeWorkspace && m.activeWorkspace.hasFullscreen)
+        return !specialShown && !!(m && m.activeWorkspace && m.activeWorkspace.hasFullscreen)
+    }
+    // a scratchpad (special workspace) opened over a fullscreen window: activeWorkspace still reports the fullscreen
+    // one underneath, so follow Hyprland's "activespecial>>special:name,monitor" ("" name = closed) to keep the notch
+    property bool specialShown: false
+    Connections {
+        target: Hyprland
+        function onRawEvent(ev) {
+            if (ev.name !== "activespecial") return
+            const i = ev.data.lastIndexOf(",")
+            if (win.screen && ev.data.slice(i + 1) === win.screen.name) win.specialShown = ev.data.slice(0, i) !== ""
+        }
     }
     readonly property bool notchHidden: underFullscreen && notch.panel === "" && notch.loaded === "" && !notch.inlineMode
     // keyboard only while a panel is open (Wi-Fi password, Esc to close); never steals it otherwise

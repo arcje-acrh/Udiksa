@@ -170,6 +170,9 @@ hl.bind(mainMod .. " + ALT + R",         hl.dsp.exec_cmd(record .. " screen"))
 hl.bind(mainMod .. " + ALT + SHIFT + R", hl.dsp.exec_cmd(record .. " region"))
 hl.bind(mainMod .. " + ALT + CTRL + R",  hl.dsp.exec_cmd(record .. " sound"))
 
+-- cast the screen to a TV (~/.local/bin/udiksa cast): opens the Cast panel in the notch (Windows: Win+K)
+hl.bind(mainMod .. " + ALT + K",         hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/udiksa cast"))
+
 -- colour picker: click anywhere, the hex code is copied and shown in the notch
 hl.bind(mainMod .. " + SHIFT + C",     hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/udiksa pick"))
 
@@ -181,10 +184,10 @@ hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("~/.local/bin/udiksa volume mute
 hl.bind("XF86AudioMicMute",     hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   { locked = true, repeating = true })
 
 --- Brightness
--- screen brightness: brightnessctl picks the panel's backlight itself (whatever the machine / GPU mode calls it);
+-- screen brightness: udiksa backlight = the panel's backlight in any GPU mode (brightnessctl -c backlight took nvidia_0);
 -- -e2 = the same curve as the notch and Settings. `qs ipc call osd brightness` shows the level pop-up (Osd.qml).
-hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("brightnessctl -c backlight -e2 -n2 set 5%+; qs ipc call osd brightness"), { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -c backlight -e2 -n2 set 5%-; qs ipc call osd brightness"), { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("~/.local/bin/udiksa backlight -e2 -n2 set 5%+; qs ipc call osd brightness"), { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("~/.local/bin/udiksa backlight -e2 -n2 set 5%-; qs ipc call osd brightness"), { locked = true, repeating = true })
 
 --- Lid
 -- closing the lid locks at once (udiksa idle lid: skipped when the lid action is "ignore", e.g. docked). Sleep still

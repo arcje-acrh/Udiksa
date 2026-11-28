@@ -124,3 +124,12 @@ ttf-ubuntu-nerd
 ttf-monaspace-variable
 # eye comfort shield (Settings > Display > Comfort lighting; udiksa comfort) -- 2026-10-07
 hyprsunset
+
+# casting the screen to a TV (udiksa cast; gnome-network-displays is in aur.txt): WiFi Direct DHCP, Chromecast discovery, capture + encoders -- 2026-11-29
+avahi
+dnsmasq
+gst-libav
+gst-plugin-va
+gst-plugin-pipewire
+gst-plugins-bad
+gst-plugins-good

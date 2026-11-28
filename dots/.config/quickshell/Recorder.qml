@@ -1,6 +1,6 @@
 // Recorder.qml -- singleton: is a screen recording running? ~/.local/bin/udiksa record tells it
 // (`qs ipc call record started <mode>` / `stopped`); after a shell restart it reads $XDG_RUNTIME_DIR/udiksa-record.
-// The notch (Status.qml) shows a blinking dot + the time while it runs; clicking it stops the recording.
+// The notch (Notch.qml, next to the clock) shows a blinking LED + the time while it runs; hover = RecordPanel.qml (Stop).
 pragma Singleton
 import QtQuick
 import Quickshell

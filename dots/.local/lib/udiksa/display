@@ -7,8 +7,8 @@
 # `udiksa display <extend|mirror|external|laptop>` sets that one directly (Settings > Display).
 # State: $XDG_RUNTIME_DIR/display-mode (gone after a reboot = back to the normal setup).
 # `udiksa display added` / `removed` -- run by Hyprland on plug / unplug (conf/monitors.lua), see below.
-# Every real screen, switched on or off; never Hyprland's stand-in FALLBACK output or our own UDIKSA-WAKE (see wake).
-real() { hyprctl monitors all -j | jq '[.[] | select(.name | test("^(FALLBACK|UDIKSA-WAKE)$") | not)]'; }
+# Every real screen, switched on or off; never Hyprland's stand-in FALLBACK output or our own UDIKSA-WAKE (see wake) and UDIKSA-CAST (udiksa cast).
+real() { hyprctl monitors all -j | jq '[.[] | select(.name | test("^(FALLBACK|UDIKSA-WAKE|UDIKSA-CAST)$") | not)]'; }
 mons=$(real)
 # Device-optimised modes of a screen, best first (one "WxH@Hz" per line) -- the ONLY place that decides which modes the
 # rice offers (Settings > Display) or picks by itself (plug-in, F9); nothing here knows any particular screen:
@@ -56,13 +56,16 @@ fi
 # invisible) is added for the moment it takes, and removed again.
 lit() { real | jq '[.[] | select(.disabled | not)] | length'; }
 wake() {
-    local t sc
+    local t sc d
     t=$(jq -r '([.[] | select(.name | test("^(eDP|LVDS|DSI)"))] + .)[0] | .name // empty' <<<"$mons")
     [ -z "$t" ] && return
     sc=$(jq -r --arg d "desc:$(jq -r --arg t "$t" '.[] | select(.name == $t) | .description' <<<"$mons")" --arg t "$t" \
          '(.[$d] // .[$t] // {}).scale // "auto" | if type == "number" then . else "\"auto\"" end' ~/.config/hypr/local/monitors.json 2>/dev/null)
-    hyprctl eval "hl.monitor({ output = \"$t\", mode = \"preferred\", position = \"auto\", scale = ${sc:-\"auto\"}, disabled = false })" >/dev/null
+    # by its description when it has one: the personal layer (local/monitors.lua) names screens that way, and a rule by
+    # name does not win over one by description (2026-11-29: the laptop stayed dark after a cast)
+    d=$(jq -r --arg t "$t" '.[] | select(.name == $t) | .description // empty' <<<"$mons"); [ -n "$d" ] && t="desc:$d"
     hyprctl output create headless UDIKSA-WAKE >/dev/null
+    hyprctl eval "hl.monitor({ output = \"$t\", mode = \"preferred\", position = \"auto\", scale = ${sc:-\"auto\"}, disabled = false })" >/dev/null
     for _ in $(seq 30); do (( $(lit) > 0 )) && break; sleep 0.1; done
     hyprctl output remove UDIKSA-WAKE >/dev/null
     echo laptop > "${XDG_RUNTIME_DIR:-/tmp}/display-mode"
@@ -70,6 +73,9 @@ wake() {
 # `udiksa display removed`: a screen went; if none is left switched on, wake one
 if [ "${1:-}" = removed ]; then
     sleep 0.3
+    # casting "TV only" (udiksa cast start ... second) switches this screen off on purpose; ending the cast deletes
+    # the state first, so this rule wakes the screen again
+    jq -e '.mode == "second"' "${XDG_RUNTIME_DIR:-/tmp}/udiksa-cast" >/dev/null 2>&1 && exit 0
     (( $(lit) == 0 )) && wake
     exit 0
 fi

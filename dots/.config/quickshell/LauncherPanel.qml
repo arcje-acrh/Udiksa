@@ -32,7 +32,7 @@ Item {
         { id: "win", title: "Windows", sub: "Jump to an open window", glyph: "󰖯" },
         { id: "calc", title: "Calculator", sub: "Math, units, percentages", glyph: "󰃬" },
         { id: "scripts", title: "Scripts", sub: "Maintenance: mirrors, updates, cleanup, snapshots, checks", glyph: "󰯁" },
-        { id: "tools", title: "Tools", sub: "Record the screen, pick a colour, draw on a screenshot, keep awake, game mode", glyph: "󰦬" },
+        { id: "tools", title: "Tools", sub: "Record or cast the screen, pick a colour, draw on a screenshot, keep awake, game mode", glyph: "󰦬" },
         { id: "keys", title: "Keybinds", sub: "Every shortcut at a glance (change them in Settings > Shortcuts)", glyph: "󰌌" },
         { id: "settings", title: "Settings", sub: "Look, devices, system, monitor, keys, software, about (Super+I)", glyph: "󰒓" }
     ]
@@ -150,6 +150,7 @@ Item {
         { title: Recorder.on ? "Stop recording" : "Record the screen", sub: "Super+Alt+R · saved in Videos/Recordings", glyph: "󰑋", cmd: [bin + "udiksa", "record", "screen"] },
         { title: "Record an area", sub: "Super+Alt+Shift+R · pick the area first", glyph: "󰩭", cmd: [bin + "udiksa", "record", "region"], wait: true },
         { title: "Record with sound", sub: "Super+Alt+Ctrl+R · what you hear + the microphone", glyph: "󰕾", cmd: [bin + "udiksa", "record", "sound"] },
+        { title: Cast.on ? "Stop casting" : "Cast the screen to a TV", sub: "Super+Alt+K · Miracast or Chromecast; mirror or extend", glyph: "󰄘", cmd: Cast.on ? [bin + "udiksa", "cast", "stop"] : [bin + "udiksa", "cast"] },
         { title: "Pick a colour", sub: "Super+Shift+C · copies the hex code", glyph: "󰏘", cmd: [bin + "udiksa", "pick"], wait: true },
         { title: "Screenshot to draw on", sub: "Alt+Print · arrows, boxes, text, blur; Enter saves + copies", glyph: "󰏫", cmd: [bin + "udiksa", "shot", "edit"], wait: true },
         { title: Modes.awake ? "Keep awake: on" : "Keep awake: off", sub: "No lock, screen off or sleep until you turn it off", glyph: "󰅶", mode: "awake" },
