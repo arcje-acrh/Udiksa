@@ -1,0 +1,24 @@
+#!/bin/sh
+# udiksa-sleep-poweroff -- sleep, then power off: a sleep that starts on battery sets the RTC to wake the laptop after
+# MIN minutes; if it is still asleep by then, it powers off instead of sleeping on and draining the battery.
+# Replaces "hibernate after sleeping for" while hibernate cannot power off a hybrid NVIDIA laptop (NVIDIA driver >= 595
+# hangs in nv_pci_shutdown after the image is written: open-gpu-kernel-modules #1579 / #1486). On the charger: nothing.
+# systemd runs this with $1 = pre|post, $2 = suspend|hibernate|...
+MIN=30
+STAMP=/run/udiksa-sleep-poweroff
+RTC=/sys/class/rtc/rtc0/wakealarm
+[ "$2" = suspend ] || exit 0
+case "$1" in
+pre)
+    rm -f "$STAMP"
+    grep -qx 1 /sys/class/power_supply/AC*/online 2>/dev/null && exit 0     # on the charger: just sleep
+    echo 0 > "$RTC" && echo "+$((MIN * 60))" > "$RTC" && date +%s > "$STAMP"
+    ;;
+post)
+    [ -f "$STAMP" ] || exit 0
+    start=$(cat "$STAMP"); rm -f "$STAMP"; echo 0 > "$RTC"
+    # woken by the alarm (not by the lid / a key earlier) -> power off
+    [ $(( $(date +%s) - start )) -ge $((MIN * 60 - 30)) ] && systemctl poweroff --no-block
+    ;;
+esac
+exit 0
