@@ -5,6 +5,7 @@
   "agent_servers": {
     "claude-acp": {
       "default_config_options": {
+        "fast": false,
         "effort": "medium"
       },
       "type": "registry"
@@ -40,5 +41,8 @@
   "auto_update": false,
 
   // Lua (Hyprland config) and QML (the shell) are not built into Zed; fetched once on first start
-  "auto_install_extensions": { "lua": true, "qml": true }
+  "auto_install_extensions": { "lua": true, "qml": true },
+
+  // Jupyter: open .ipynb in Zed's experimental notebook editor (also needs LOCAL_NOTEBOOK_DEV=1, set in hypr/local/env.lua)
+  "feature_flags": { "notebooks": "on" }
 }
