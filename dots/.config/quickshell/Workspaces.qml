@@ -1,5 +1,5 @@
-// Workspaces.qml -- plain kanji numerals in the sans CJK font (the "old" look, user asked to revert). Hyprland keeps workspaces 1..10;
-// this only maps the id to a numeral. Active = coral text (no pill), occupied = white, empty = grey.
+// Workspaces.qml -- plain kanji numerals in the sans CJK font. Hyprland keeps workspaces 1..10; only workspaces with
+// windows show (+ the active one): all if <= 3, else active + nearest before + nearest after (at an end: the 3 nearest). Active = coral text (no pill), occupied = white, empty = grey.
 import QtQuick
 import Quickshell.Hyprland
 
@@ -16,6 +16,15 @@ Row {
         return false
     }
     readonly property int activeId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
+    // shown (max 3): workspaces with windows + the active one. Up to 3 -> all of them. More -> the active one
+    // + the nearest before + the nearest after; at an end (nothing before / after) -> the 3 nearest that way.
+    readonly property var shown: {
+        const ids = []
+        for (let id = 1; id <= 10; id++) if (id === activeId || occupied(id)) ids.push(id)
+        if (ids.length <= 3) return ids
+        const i = ids.indexOf(activeId)
+        return ids.slice(Math.min(Math.max(i - 1, 0), ids.length - 3)).slice(0, 3)
+    }
 
     Repeater {
         model: 10
@@ -25,8 +34,7 @@ Row {
             readonly property int wsId: index + 1
             readonly property bool isActive: root.activeId === wsId
             readonly property bool isOccupied: root.occupied(wsId)
-            // show 1..5 always, plus any higher workspace that is active or occupied
-            visible: wsId <= 5 || isActive || isOccupied
+            visible: root.shown.indexOf(wsId) >= 0
             width: visible ? 24 : 0
             height: 20
 
