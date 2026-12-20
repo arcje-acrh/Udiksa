@@ -151,25 +151,31 @@ while True:
     }
 
     // ---------- airplane mode (rfkill) ----------
-    // `rfkill event` prints a line whenever any radio is (un)blocked -- from the notch's Wi-Fi panel,
-    // the airplane key, or anything else. Airplane = every radio soft-blocked. The first lines (the
-    // current state at start) are ignored.
-    property bool rfArmed: false
-    Timer { interval: 2000; running: true; onTriggered: root.rfArmed = true }
+    // `rfkill event` prints "idx N type T op O soft S hard H" whenever a radio is (un)blocked (op 2 =
+    // change). Airplane mode (panel toggle, airplane key: `rfkill block/unblock all`) flips every radio
+    // in one burst; a lone Wi-Fi or Bluetooth toggle flips one -- so only a burst of 2+ radios all
+    // landing on the same soft state counts. Startup lines are op 0 and ignored.
+    property var rfBurst: ({})   // idx -> soft, for the current burst
     Process {
         running: true
         command: ["rfkill", "event"]
-        stdout: SplitParser { onRead: (line) => { if (root.rfArmed) rfDebounce.restart() } }
-    }
-    Timer { id: rfDebounce; interval: 150; onTriggered: rfState.running = true }   // one read per burst of lines
-    Process {
-        id: rfState
-        command: ["sh", "-c", "rfkill -n -o SOFT | grep -qv '^blocked' && echo 0 || echo 1"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const on = text.trim() === "1"
-                root.show(on ? "󰀝" : "󰀞", 1, on ? "Airplane mode on" : "Airplane mode off", !on, false)
+        stdout: SplitParser {
+            onRead: (line) => {
+                const m = line.match(/idx (\d+) type \d+ op 2 soft (\d)/)
+                if (!m) return
+                root.rfBurst[m[1]] = m[2]
+                rfDebounce.restart()
             }
+        }
+    }
+    Timer {
+        id: rfDebounce; interval: 150
+        onTriggered: {
+            const softs = Object.values(root.rfBurst)
+            root.rfBurst = ({})
+            if (softs.length < 2 || softs.some(s => s !== softs[0])) return
+            const on = softs[0] === "1"
+            root.show(on ? "󰀝" : "󰀞", 1, on ? "Airplane mode on" : "Airplane mode off", !on, false)
         }
     }
 
