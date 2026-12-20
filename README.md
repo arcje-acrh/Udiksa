@@ -273,7 +273,9 @@ Each one comes with what to do about it, or how to make it fit your system.
 - **Holidays in the calendar are India's.** To use your country's, put its Google holiday calendar address in
   `icsUrl` in `dots/.config/quickshell/Agenda.qml` (for example `en.usa%23holiday` instead of
   `en.indian%23holiday`).
-- **Weather starts empty.** No city is set; pick yours in Settings > Date & language (any place in the world).
+- **Weather starts empty.** No city is set; pick yours in Settings > Date & language (any place in the world),
+  or switch on "Find my place automatically" there: it looks up your city from your internet address when a network
+  connects, with no location service running. The timezone follows too.
 - **Shake to find is a Hyprland plugin**, built for your Hyprland version at the first login. After a Hyprland update,
   Update system rebuilds it; if a build ever fails, the pointer simply stops growing and you get a notification.
   You can switch it off in Settings > Mouse & keyboard.

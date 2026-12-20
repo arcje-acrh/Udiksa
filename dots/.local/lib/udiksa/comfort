@@ -8,6 +8,7 @@
   udiksa comfort schedule <from> <to>   e.g. 20:00 07:00 (mode "schedule")
   udiksa comfort preview <K>        show a temperature without saving it (the Settings slider uses it while you drag)
   udiksa comfort apply              write ~/.config/hypr/hyprsunset.conf and (re)start the daemon (login does it)
+  udiksa comfort moved              the weather place changed: apply again, only in sunset mode (Weather.qml calls it)
 
 Modes: always = warm all day; schedule = warm between two times; sunset = warm from local sunset to sunrise (your weather
 location from Settings > Date & language; 18:30 - 06:30 when none is set). The choice lives in ~/.local/state/rice/comfort.json."""
@@ -138,6 +139,9 @@ def main(a):
             subprocess.Popen(["hyprsunset", "-t", t], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     elif cmd == "apply":
         apply()
+    elif cmd == "moved":
+        if d["mode"] == "sunset":
+            apply()
     else:
         print(__doc__)
 

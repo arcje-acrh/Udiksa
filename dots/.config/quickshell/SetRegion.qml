@@ -70,8 +70,14 @@ SetPage {
     SetGroup { title: "Weather" }
     SetRow {
         title: "Weather"
-        desc: "In the clock panel (hover the clock). From Open-Meteo: free, no account; only the place you pick is sent."
+        desc: "In the clock panel (hover the clock). From Open-Meteo: free, no account; only the place is sent."
         Seg { options: ["Off", "On"]; current: Prefs.v.weather.on === false ? 0 : 1; onPicked: (i) => Prefs.set(["weather", "on"], i === 1) }
+    }
+    SetRow {
+        visible: Prefs.v.weather.on !== false
+        title: "Find my place automatically"
+        desc: "Looks up your city from your internet address (ipwho.is) when a network connects. No location service runs. Skipped on a VPN. The timezone follows too."
+        Seg { options: ["Off", "On"]; current: Prefs.v.weather.auto ? 1 : 0; onPicked: (i) => Prefs.set(["weather", "auto"], i === 1) }
     }
     SetRow {
         visible: Prefs.v.weather.on !== false
@@ -79,18 +85,19 @@ SetPage {
         desc: Prefs.v.weather.name ? Prefs.v.weather.name + "   ·   " + Number(Prefs.v.weather.lat).toFixed(2) + ", " + Number(Prefs.v.weather.lon).toFixed(2)
                                    : "Not set yet: search your city, then click it."
         Row {
+            visible: !Prefs.v.weather.auto
             spacing: 6
             SetInput { id: wq; width: 260; placeholder: "city, e.g. Pune"; onAccepted: Weather.search(text) }
             SetButton { text: Weather.searching ? "Searching…" : "Search"; enabled: wq.text.trim().length >= 2; onClicked: Weather.search(wq.text) }
         }
     }
     SetRow {
-        visible: Prefs.v.weather.on !== false
+        visible: Prefs.v.weather.on !== false && !Prefs.v.weather.auto
         title: "Cities in India"
         desc: "Click one to use it. Any other place: search above."
     }
     Flow {
-        visible: Prefs.v.weather.on !== false
+        visible: Prefs.v.weather.on !== false && !Prefs.v.weather.auto
         width: parent.width
         spacing: 6
         Repeater {
@@ -106,7 +113,7 @@ SetPage {
     Flow {
         width: parent.width
         spacing: 6
-        visible: Weather.found.length > 0
+        visible: Weather.found.length > 0 && !Prefs.v.weather.auto
         Repeater {
             model: Weather.found
             delegate: SetButton {

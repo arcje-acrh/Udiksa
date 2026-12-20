@@ -1,7 +1,7 @@
 // Prefs.qml -- singleton: the shell's own small choices (not Hyprland's), saved in ~/.local/state/quickshell/shell.json
 // (personal, not in the repo). Missing keys = the defaults below.
 //   batWarn / batCrit   low-battery warning levels in % (0 = off)              Settings > Battery & sleep
-//   weather             { on, name, lat, lon, units "c"|"f" }          Settings > Date & language
+//   weather             { on, auto, name, lat, lon, units "c"|"f" }    Settings > Date & language
 //   art                 style of the decoration beside the notch (SideArt.qml)   Settings > Windows > Bar art
 //   corners             { screen, notch }: corner radius in px, -1 = same as the windows   Settings > Windows > Corners
 //   toasts              short messages in the notch (charger, audio device, layout, VPN, ...)  Settings > Notifications
@@ -16,7 +16,7 @@ Singleton {
         batWarn: 20, batCrit: 10, toasts: true,
         corners: { screen: -1, notch: -1 },
         art: "none",
-        weather: { on: true, name: "", lat: 0, lon: 0, units: "c" }
+        weather: { on: true, auto: false, name: "", lat: 0, lon: 0, units: "c" }
     })
     property var v: JSON.parse(JSON.stringify(defaults))
     property bool loaded: false
